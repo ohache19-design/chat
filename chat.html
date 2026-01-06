@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>بات آنلاین HTML</title>
+  <style>
+    :root {
+      --bg: #0b1220; --panel: #111827; --border: #1f2937;
+      --text: #e5e7eb; --muted: #94a3b8; --accent: #22c55e;
+      --bubble-bot: #1f2937; --bubble-user: #1e3a8a;
+    }
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,#0b1220,#0f172a);color:var(--text);
+      font-family: Vazirmatn, Segoe UI, Tahoma, sans-serif;min-height:100vh;display:grid;place-items:center;padding:16px}
+    .card{width:100%;max-width:800px;background:rgba(17,24,39,.85);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+    .header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#0b1328;border-bottom:1px solid var(--border)}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+    .title{font-weight:700}.sub{color:var(--muted);font-size:.9rem}
+    .chat{height:62vh;overflow-y:auto;padding:16px;scroll-behavior:smooth}
+    .msg{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+    .bubble{max-width:80%;padding:12px 14px;border-radius:14px;line-height:1.75;font-size:.98rem;white-space:pre-wrap;word-wrap:break-word;border:1px solid var(--border)}
+    .bot .bubble{background:var(--bubble-bot);color:#e2e8f0;border-top-right-radius:4px}
+    .user{align-items:flex-end}.user .bubble{background:var(--bubble-user);color:#f8fafc;border-top-left-radius:4px}
+    .time{font-size:.8rem;color:var(--muted)}
+    .inputbar{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:14px;border-top:1px solid var(--border);background:#0b1328}
+    .input{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:12px 14px;outline:none}
+    .btn{background:var(--accent);color:#04220f;border:none;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;box-shadow:0 8px 18px rgba(34,197,94,.25)}
+    .secondary{background:#334155;color:#dbeafe}
+    .typing{display:inline-flex;gap:4px}.tdot{width:6px;height:6px;border-radius:50%;background:#9ca3af;animation:blink 1s infinite alternate}
+    .tdot:nth-child(2){animation-delay:.2s}.tdot:nth-child(3){animation-delay:.4s}
+    @keyframes blink{to{opacity:.3;transform:translateY(-2px)}}
+    .hint{color:var(--muted);font-size:.85rem;text-align:center;padding:6px 12px}
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <div class="header">
+      <div class="dot"></div>
+      <div>
+        <div class="title">بات آنلاین HTML</div>
+        <div class="sub">فایل تکی — تاریخچه، تایپینگ، الگوهای پاسخ آماده</div>
+      </div>
+    </div>
+
+    <div id="chat" class="chat"></div>
+    <div class="hint">نمونه‌ها: «سلام»، «کمک»، «زمان تهران»، «مدل‌ها»، «پاکسازی»</div>
+
+    <div class="inputbar">
+      <input id="input" class="input" type="text" placeholder="پیامت رو بنویس..." />
+      <button id="clear" class="btn secondary">پاکسازی</button>
+      <button id="send" class="btn">ارسال</button>
+    </div>
+  </div>
+
+  <script>
+    // Storage keys
+    const STORAGE_KEY = "amb_online_chatlog_v1";
+
+    // Intent-based replies
+    const intents = [
+      { test: /^(سلام|درود|hi|hello)$/i, reply: () =>
+        "سلام امیرعلی! 👋\nمن یک بات سمت‌کلاینت هستم که آنلاین می‌تونی منتشرش کنی.\nبپرس: «کمک»، «زمان تهران»، «مدل‌ها»، «پاکسازی»." },
+
+      { test: /(کمک|راهنما|help)/i, reply: () =>
+        "- امکانات:\n• رابط چت مینیمال و واکنش‌گرا\n• تاریخچه گفتگو با localStorage\n• تایپینگ شبیه‌سازی\n• پاسخ‌ها بر اساس کلیدواژه‌ها\n- هدف: نمونه آنلاین سریع برای شروع.\nمی‌خوای بعداً به یک API واقعی وصلش کنیم؟" },
+
+      { test: /(زمان|ساعت).*تهران|زمان تهران|ساعت تهران/i, reply: () => {
+        // Iran Standard Time (UTC+3:30) — تاخیر DST لحاظ نشده
+        const nowUTC = new Date(new Date().toUTCString());
+        const tehran = new Date(nowUTC.getTime() + (3.5 * 60 * 60 * 1000));
+        return `زمان تهران: ${tehran.toLocaleString("fa-IR")} ⏰`;
+      }},
+
+      { test: /(مدل|مدل‌ها|models)/i, reply: () =>
+        "چون بک‌اند نداریم، فقط نمونه‌ها رو نشون می‌دم:\n• کوتاه: پاسخ مختصر\n• بلند: پاسخ توضیحی\n• about: معرفی سیستم\nاگر بخوای، می‌تونیم از Groq یا هر API دیگه با fetch استفاده کنیم." },
+
+      { test: /(پاکسازی|clear|reset)/i, reply: (_, ctx) => {
+        ctx.clearHistory();
+        return "تاریخچه گفتگو پاک شد ✅";
+      }},
+
+      { test: /.*/, reply: (msg) =>
+        `گفتی: «${msg}»\nفعلاً سمت‌کلاینت کار می‌کنم و پاسخ‌هام نمونه‌ای هستن.\nبرای اتصال به API، می‌تونیم یک endpoint اضافه کنیم.` },
+    ];
+
+    const chat = document.getElementById("chat");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    const clearBtn = document.getElementById("clear");
+
+    // State & helpers
+    const state = {
+      log: JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"),
+      save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.log)); },
+      clearHistory() { this.log = []; localStorage.removeItem(STORAGE_KEY); chat.innerHTML = ""; welcome(); },
+    };
+
+    function addMessage(text, role = "bot", time = new Date()) {
+      const wrap = document.createElement("div");
+      wrap.className = `msg ${role}`;
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      const t = document.createElement("div");
+      t.className = "time";
+      t.textContent = time.toLocaleTimeString("fa-IR");
+      wrap.appendChild(bubble);
+      wrap.appendChild(t);
+      chat.appendChild(wrap);
+      chat.scrollTop = chat.scrollHeight;
+      state.log.push({ text, role, time: time.toISOString() });
+      state.save();
+    }
+
+    function addTyping() {
+      const wrap = document.createElement("div");
+      wrap.className = "msg bot";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      const typing = document.createElement("span");
+      typing.className = "typing";
+      typing.innerHTML = '<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>';
+      bubble.appendChild(typing);
+      wrap.appendChild(bubble);
+      chat.appendChild(wrap);
+      chat.scrollTop = chat.scrollHeight;
+      return wrap;
+    }
+
+    function replyFor(message, ctx) {
+      for (const i of intents) {
+        if (i.test.test(message)) {
+          return typeof i.reply === "function" ? i.reply(message, ctx) : i.reply;
+        }
+      }
+      return "پاسخی پیدا نشد.";
+    }
+
+    function handleSend() {
+      const text = input.value.trim();
+      if (!text) return;
+      addMessage(text, "user");
+      input.value = "";
+      const typingEl = addTyping();
+      setTimeout(() => {
+        typingEl.remove();
+        const reply = replyFor(text, state);
+        addMessage(reply, "bot");
+      }, 600);
+    }
+
+    function welcome() {
+      addMessage("سلام! این یک بات آنلاین HTML/CSS/JS هست که بدون بک‌اند کار می‌کنه.\nمی‌تونی همین فایل رو روی GitHub Pages یا Netlify آپلود کنی و لینک بدهی.", "bot");
+    }
+
+    // Restore history
+    if (state.log.length) {
+      for (const m of state.log) addMessage(m.text, m.role, new Date(m.time));
+    } else {
+      welcome();
+    }
+
+    sendBtn.addEventListener("click", handleSend);
+    clearBtn.addEventListener("click", () => state.clearHistory());
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") handleSend(); });
+
+    // Example: how to call an API later (commented)
+    /*
+    async function callAPI(prompt) {
+      const res = await fetch("https://your-api.example.com/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      if (!res.ok) throw new Error("API error");
+      const data = await res.json();
+      return data.reply;
+    }
+    */
+  </script>
+</body>
+</html>
